@@ -22,6 +22,7 @@ Publicado no **Cloudflare Workers**.
 - **Publicar:** salva o conteúdo no KV (`CONTENT`); o site passa a usar esse conteúdo em segundos. O conteúdo de `public/content.js` vira apenas o valor inicial.
 - **Pré-visualizar:** salva um rascunho e abre `/admin/preview`, sem mudar o site público.
 - **Histórico:** as últimas 15 versões publicadas ficam guardadas; qualquer uma pode ser restaurada.
+- **Cópia de segurança** (seção Geral): baixa todo o conteúdo num arquivo `.json` e importa de volta (para backup ou para migrar o site para outra conta). A importação só vai ao ar depois de Publicar.
 - **Proteções:** validação antes de publicar (WhatsApp, preços, listas) e bloqueio de envios vindos de outros sites.
 - **Tradução PT → EN/ES:** Workers AI (binding `AI`).
 - **Envio de fotos:** R2 (binding `MEDIA`), desativado até o R2 ser ativado na conta (ver `wrangler.jsonc`).

@@ -38,7 +38,8 @@
         { caminho: ["seo", "titulo"], tipo: "i18n", rotulo: "Título da página", dica: "Aparece na aba do navegador, no Google e na prévia do link." },
         { caminho: ["seo", "descricao"], tipo: "i18nArea", rotulo: "Descrição", dica: "Uma ou duas frases. Aparece no Google e na prévia do link." },
         { caminho: ["seo", "imagem"], tipo: "foto", rotulo: "Imagem da prévia do link", dica: "Ideal: 1200 × 630 pixels." }
-      ] }
+      ] },
+      { tipo: "backup" }
     ] },
     { id: "capa", nome: "🏠 Capa", intro: "A primeira tela do site.", campos: [
       { caminho: ["capa", "foto"], tipo: "foto", rotulo: "Foto de fundo da capa", dica: "Foto horizontal, de boa qualidade." },
@@ -298,8 +299,43 @@
         wrap.append(rot || "", h("div", { class: "foto-campo" }, pv, lado), dica || ""); return wrap;
       }
       case "lista": return lista(def, cam);
+      case "backup": return backup();
     }
     return wrap;
+  }
+
+  /* ---------- cópia de segurança (baixar / importar) ---------- */
+  function backup() {
+    var arq = h("input", { type: "file", accept: "application/json,.json", hidden: true });
+    arq.addEventListener("change", function () {
+      var f = arq.files[0]; arq.value = "";
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) { aviso("Arquivo grande demais para ser uma cópia do site.", true); return; }
+      var r = new FileReader();
+      r.onload = function () {
+        var obj;
+        try { obj = JSON.parse(r.result); } catch (e) { aviso("Este arquivo não é uma cópia válida do site.", true); return; }
+        var c = obj && obj.tipo === "casa-prado-conteudo" ? obj.content : obj;
+        if (!c || typeof c !== "object" || !c.config || !Array.isArray(c.quartos) || !c.capa) { aviso("Este arquivo não parece ser uma cópia do site da Casa Prado.", true); return; }
+        var quando = obj.exportadoEm ? " (cópia de " + new Date(obj.exportadoEm).toLocaleString("pt-BR") + ")" : "";
+        if (!confirm("Carregar o conteúdo deste arquivo" + quando + " no painel?\n\nNada muda no site até você clicar em Publicar. Se desistir, é só recarregar a página.")) return;
+        dados = c; mudou(); render();
+        aviso("Cópia carregada. Confira e clique em Publicar para colocar no ar.");
+      };
+      r.readAsText(f);
+    });
+    return h("section", { class: "grupo" }, h("h2", null, "Cópia de segurança"),
+      h("p", { class: "dica", style: "margin:0 0 12px;font-size:13.5px" }, "Baixe uma cópia de todo o conteúdo do site (textos, preços, quartos, serviços…) e guarde no seu computador ou no Drive. Ela serve para restaurar tudo ou levar o site para outra conta."),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        h("button", { type: "button", class: "b b-escuro", on: { click: function () {
+          var pacote = { tipo: "casa-prado-conteudo", versao: 1, exportadoEm: new Date().toISOString(), content: dados };
+          var blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
+          var a = h("a", { href: URL.createObjectURL(blob), download: "casa-prado-conteudo-" + new Date().toISOString().slice(0, 10) + ".json" });
+          document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          aviso(JSON.stringify(dados) !== original ? "Cópia baixada (inclui as alterações ainda não publicadas)." : "Cópia baixada.");
+        } } }, "⬇ Baixar cópia"),
+        h("button", { type: "button", class: "b b-linha", on: { click: function () { arq.click(); } } }, "⬆ Importar cópia"),
+        arq));
   }
 
   var abertos = {};
