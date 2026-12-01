@@ -3,7 +3,8 @@
    - Entrega o site (pasta public/) e o conteúdo publicado pelo painel.
    - Protege o painel /admin e a API /api/admin/* (Cloudflare Access).
    - Guarda o conteúdo e o histórico de versões no KV (binding CONTENT).
-   - Fotos no R2 (binding MEDIA) e tradução no Workers AI (binding AI): opcionais.
+   - Fotos: no R2 (binding MEDIA) se existir; senão, no próprio KV (CONTENT).
+   - Tradução no Workers AI (binding AI).
    ===================================================================== */
 
 const KEY_CONTENT = "content";
@@ -84,16 +85,26 @@ async function home(request, env, url) {
     .transform(res);
 }
 
-/* ---------------- fotos (R2) ---------------- */
+/* ---------------- fotos (R2 se houver; senão KV) ---------------- */
+
+const MEDIA_PREFIX = "media:";
 
 async function media(env, key) {
-  if (!env.MEDIA || !key || key.includes("..")) return new Response("Não encontrado", { status: 404 });
-  const obj = await env.MEDIA.get(key);
-  if (!obj) return new Response("Não encontrado", { status: 404 });
-  const headers = new Headers();
-  obj.writeHttpMetadata(headers);
-  headers.set("cache-control", "public, max-age=31536000, immutable");
-  return new Response(obj.body, { headers });
+  if (!key || key.includes("..") || !/^fotos\/[\w.-]+$/.test(key)) return new Response("Não encontrado", { status: 404 });
+  const headers = new Headers({ "cache-control": "public, max-age=31536000, immutable" });
+  if (env.MEDIA) {
+    const obj = await env.MEDIA.get(key);
+    if (obj) { obj.writeHttpMetadata(headers); headers.set("cache-control", "public, max-age=31536000, immutable"); return new Response(obj.body, { headers }); }
+  }
+  const r = await env.CONTENT.getWithMetadata(MEDIA_PREFIX + key, { type: "arrayBuffer", cacheTtl: 86400 });
+  if (!r || !r.value) return new Response("Não encontrado", { status: 404 });
+  headers.set("content-type", (r.metadata && r.metadata.type) || "image/jpeg");
+  return new Response(r.value, { headers });
+}
+
+async function saveMedia(env, key, file) {
+  if (env.MEDIA) { await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type } }); return; }
+  await env.CONTENT.put(MEDIA_PREFIX + key, await file.arrayBuffer(), { metadata: { type: file.type, size: file.size, ts: Date.now() } });
 }
 
 /* ---------------- painel ---------------- */
@@ -120,7 +131,7 @@ async function admin(request, env, url, user) {
     const route = path.slice("/api/admin/".length);
 
     if (route === "me" && method === "GET")
-      return json({ email: user.email, fotos: !!env.MEDIA, traducao: !!env.AI });
+      return json({ email: user.email, fotos: true, traducao: !!env.AI });
 
     if (route === "content" && method === "GET") {
       const saved = await env.CONTENT.get(KEY_CONTENT, "json");
@@ -178,15 +189,15 @@ async function admin(request, env, url, user) {
     }
 
     if (route === "upload" && method === "POST") {
-      if (!env.MEDIA) return json({ erro: "Envio de fotos ainda não ativado" }, 501);
       const form = await request.formData();
       const file = form.get("foto");
       if (!file || typeof file === "string") return json({ erro: "Nenhuma foto enviada" }, 400);
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return json({ erro: "Use foto JPG, PNG ou WEBP" }, 400);
-      if (file.size > 8 * 1024 * 1024) return json({ erro: "Foto maior que 8 MB" }, 400);
+      const limite = env.MEDIA ? 15 : 5; // MB (o painel já reduz as fotos antes de enviar)
+      if (file.size > limite * 1024 * 1024) return json({ erro: "Foto maior que " + limite + " MB" }, 400);
       const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type];
       const key = "fotos/" + new Date().toISOString().slice(0, 10) + "-" + crypto.randomUUID().slice(0, 8) + "." + ext;
-      await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+      await saveMedia(env, key, file);
       return json({ caminho: "/media/" + key });
     }
 

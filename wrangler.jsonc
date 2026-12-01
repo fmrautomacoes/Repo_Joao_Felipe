@@ -21,8 +21,8 @@
   ],
   // Tradução automática PT → EN/ES no painel (Workers AI, plano gratuito com limite diário).
   "ai": { "binding": "AI" },
-  // Fotos enviadas pelo painel: ative o R2 na conta, crie o bucket "casa-prado-fotos"
-  // e então descomente as linhas abaixo.
+  // Fotos enviadas pelo painel: ficam no KV acima (funciona sem nada a ativar).
+  // Opcional, para muitas fotos: ative o R2 na conta e descomente as linhas abaixo.
   // "r2_buckets": [
   //   { "binding": "MEDIA", "bucket_name": "casa-prado-fotos" }
   // ],

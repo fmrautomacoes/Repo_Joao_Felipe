@@ -123,7 +123,7 @@
   /* ---------- seções ---------- */
   function hero() {
     var c = S.capa, p = menorPreco();
-    var cred = c.foto && /fotos\//.test(c.foto) ? '<span class="hero__credito"><a href="' + BASE + 'creditos.html">' + esc(t(UI.creditos)) + "</a></span>" : "";
+    var cred = c.foto && /assets\/img\/fotos\//.test(c.foto) ? '<span class="hero__credito"><a href="' + BASE + 'creditos.html">' + esc(t(UI.creditos)) + "</a></span>" : "";
     return '<section class="hero" id="inicio">' + foto(c.foto) +
       '<div class="hero__in">' +
         '<span class="pilula">' + esc(t(c.inicio)) + "</span>" +
@@ -157,8 +157,20 @@
       "</div>" +
       '<div class="tiles">' + c.ambientes.map(function (x) { return '<div class="tile revela"><i>' + ic(x.icone) + "</i>" + esc(t(x.texto)) + "</div>"; }).join("") + "</div>" +
       '<div class="notas"><div class="nota revela">' + ic("paw-print") + "<p>" + esc(t(c.pets)) + '</p></div><div class="nota revela">' + ic("moon") + "<p>" + esc(t(c.convivencia)) + "</p></div></div>" +
+      galeria(c.galeria) +
       "</div></section>";
   }
+
+  function galeria(lista) {
+    var g = vis(lista).filter(function (x) { return x.foto; });
+    if (!g.length) return "";
+    return '<div class="galeria galeria--n' + Math.min(g.length, 5) + '">' + g.map(function (x, i) {
+      var leg = t(x.legenda);
+      return '<button type="button" class="galeria__item revela' + (i === 0 && g.length > 2 ? " galeria__item--grande" : "") + '" data-foto="' + esc(src(x.foto)) + '" data-legenda="' + esc(leg) + '">' +
+        '<img src="' + esc(src(x.foto)) + '" alt="' + esc(leg) + '" loading="lazy">' + (leg ? "<span>" + esc(leg) + "</span>" : "") + "</button>";
+    }).join("") + "</div>";
+  }
+  function logo() { return S.config && S.config.logo ? src(S.config.logo) : BASE + "assets/img/logo.jpg"; }
 
   function quartos() {
     var cards = vis(S.quartos).map(function (q, i) {
@@ -279,7 +291,7 @@
 
   function rodape() {
     return '<div class="wrap"><div class="rodape__in"><div>' +
-      '<a href="#inicio" class="marca"><img src="' + BASE + 'assets/img/logo.jpg" alt="" width="40" height="40"><span>Casa <em>Prado</em></span></a>' +
+      '<a href="#inicio" class="marca"><img src="' + esc(logo()) + '" alt="" width="40" height="40"><span>Casa <em>Prado</em></span></a>' +
       "<p>" + esc(t(UI.rodape)) + "</p><p>" + esc(t(UI.cidade)) + "</p></div>" +
       '<div><a class="btn btn-zap" target="_blank" rel="noopener" href="' + wa(t(S.config.mensagemWhatsapp)) + '">' + ic("message-circle") + esc(t(UI.falar)) + "</a></div></div>" +
       '<div class="rodape__mini">© ' + new Date().getFullYear() + ' Casa Prado – Coliving &amp; Intercâmbio · <a href="' + BASE + 'creditos.html">' + esc(t(UI.creditos)) + "</a></div></div>";
@@ -301,6 +313,9 @@
       return '<button type="button" data-lang="' + i.id + '" aria-pressed="' + (i.id === L) + '" title="' + i.sigla + '"><span class="bandeira">' + i.bandeira + '</span><span class="sigla">' + i.sigla + "</span></button>";
     }).join("");
     document.getElementById("menuBtn").innerHTML = ic("menu");
+    var lg = logo();
+    document.querySelectorAll(".topo .marca img").forEach(function (im) { im.src = lg; });
+    var fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = lg;
 
     document.getElementById("app").innerHTML = hero() + anfitrioes() + casa() + quartos() + como() + servicos() + local() + passeios() + glossario() + faq() + contato();
     document.getElementById("rodape").innerHTML = rodape();
@@ -333,11 +348,24 @@
     var v = e.target.closest(".virar");
     if (v) { v.classList.toggle("virado"); v.setAttribute("aria-pressed", v.classList.contains("virado")); return; }
     if (e.target.closest(".aviso__x")) { document.getElementById("aviso").hidden = true; try { sessionStorage.setItem("cp_aviso", "1"); } catch (er) {} ajustarTopo(); return; }
+    var gf = e.target.closest("[data-foto]");
+    if (gf) { ampliar(gf.getAttribute("data-foto"), gf.getAttribute("data-legenda")); return; }
+    if (e.target.closest(".ampliada")) { fecharAmpliada(); return; }
     var r = e.target.closest("[data-rolar]");
     if (r) { var tr = document.getElementById("trilho"); tr.scrollBy({ left: +r.getAttribute("data-rolar") * Math.min(tr.clientWidth * 0.85, 360), behavior: "smooth" }); return; }
     if (e.target.closest("#menuBtn")) { var ab = document.body.classList.toggle("menu-aberto"); document.getElementById("menuBtn").setAttribute("aria-expanded", ab); return; }
     if (e.target.closest("#menu a")) { document.body.classList.remove("menu-aberto"); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); }
   });
+
+  function ampliar(f, leg) {
+    fecharAmpliada();
+    var d = document.createElement("div");
+    d.className = "ampliada"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", leg || "Foto");
+    d.innerHTML = '<img src="' + esc(f) + '" alt="' + esc(leg || "") + '">' + (leg ? "<p>" + esc(leg) + "</p>" : "") + '<button type="button" aria-label="Fechar">' + ic("x") + "</button>";
+    document.body.appendChild(d); document.body.style.overflow = "hidden";
+  }
+  function fecharAmpliada() { var d = document.querySelector(".ampliada"); if (d) { d.remove(); document.body.style.overflow = ""; } }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharAmpliada(); });
 
   document.addEventListener("submit", function (e) {
     if (e.target.id !== "form") return;

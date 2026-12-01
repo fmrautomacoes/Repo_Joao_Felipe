@@ -26,7 +26,8 @@ Publicado no **Cloudflare Workers**.
 - **Cópia de segurança** (seção Geral): baixa todo o conteúdo num arquivo `.json` e importa de volta (para backup ou para migrar o site para outra conta). A importação só vai ao ar depois de Publicar.
 - **Proteções:** validação antes de publicar (WhatsApp, preços, listas) e bloqueio de envios vindos de outros sites.
 - **Tradução PT → EN/ES:** Workers AI (binding `AI`).
-- **Envio de fotos:** R2 (binding `MEDIA`), desativado até o R2 ser ativado na conta (ver `wrangler.jsonc`).
+- **Fotos:** enviar e trocar foto em todos os campos de foto (capa, anfitriões, quartos, galeria da casa, passeios, logo, imagem de prévia). O painel reduz fotos grandes antes do envio (até 2000 px; logo até 800 px). As fotos ficam no KV `CONTENT` (chaves `media:fotos/...`) e são servidas em `/media/fotos/...`; se o R2 (binding `MEDIA`) for configurado, ele passa a ser usado.
+- **Galeria da casa** (seção A casa): fotos com legenda em 3 idiomas; no site, toque para ampliar.
 
 Para incluir um campo novo no painel: acrescente-o ao conteúdo, ao `ESQUEMA` de `public/admin/admin.js` e à montagem em `public/assets/app.js`.
 
@@ -49,6 +50,5 @@ Cada alteração no ramo `main` é publicada automaticamente pelo Workers Builds
 - [ ] Fotos reais da casa (capa, anfitriões, quartos, áreas comuns).
 - [ ] Logo final (PNG transparente + SVG) em `public/assets/img/`.
 - [ ] Domínio próprio.
-- [ ] Ativar R2 para envio de fotos pelo painel.
 
 > Ao incluir uma foto do Wikimedia, atualize `public/assets/img/fotos/creditos.json` e `public/creditos.html`.

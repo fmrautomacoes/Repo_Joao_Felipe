@@ -29,6 +29,9 @@
         { caminho: ["config", "mapa"], tipo: "texto", rotulo: "Link do mapa (Google Maps)", dica: "Use um link da região do bairro, não do endereço exato." },
         { caminho: ["config", "mensagemWhatsapp"], tipo: "i18n", rotulo: "Mensagem pronta do botão de WhatsApp" }
       ] },
+      { tipo: "grupo", titulo: "Logo", campos: [
+        { caminho: ["config", "logo"], tipo: "foto", rotulo: "Logo do site", dica: "Aparece no topo, no rodapé e na aba do navegador. Ideal: PNG quadrado com fundo transparente. Em branco = logo atual.", logo: true }
+      ] },
       { tipo: "grupo", titulo: "Faixa de aviso no topo do site", campos: [
         { caminho: ["aviso", "mostrar"], tipo: "chave", rotulo: "Mostrar a faixa" },
         { caminho: ["aviso", "ate"], tipo: "data", rotulo: "Some sozinha depois de", dica: "Deixe em branco para não ter data." },
@@ -65,6 +68,11 @@
       { caminho: ["casa", "ambientes"], tipo: "lista", rotulo: "Ambientes e destaques", novo: { icone: "check", texto: { pt: "", en: "", es: "" } },
         nomeItem: function (v) { return v.texto && v.texto.pt; }, item: [
           { caminho: ["icone"], tipo: "icone", rotulo: "Ícone" }, { caminho: ["texto"], tipo: "i18n", rotulo: "Texto" }] },
+      { caminho: ["casa", "galeria"], tipo: "lista", rotulo: "Galeria de fotos da casa", novo: { mostrar: true, foto: "", legenda: { pt: "", en: "", es: "" } },
+        nomeItem: function (v) { return (v.legenda && v.legenda.pt) || (v.foto ? "Foto" : "(sem foto)"); }, item: [
+          { caminho: ["mostrar"], tipo: "chave", rotulo: "Mostrar no site" },
+          { caminho: ["foto"], tipo: "foto", rotulo: "Foto" },
+          { caminho: ["legenda"], tipo: "i18n", rotulo: "Legenda (ex.: Sala de estar)" }] },
       { caminho: ["casa", "pets"], tipo: "i18nArea", rotulo: "Aviso sobre os pets" },
       { caminho: ["casa", "convivencia"], tipo: "i18nArea", rotulo: "Perfil da casa (convivência)" },
       titulosSecao("casa")
@@ -187,6 +195,27 @@
     document.getElementById("bPublicar").disabled = !pend;
   }
 
+  /* ---------- reduz fotos grandes antes de enviar (fotos de celular) ---------- */
+  function prepararFoto(file, ehLogo) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return ok(file);
+      var max = ehLogo ? 800 : 2000;
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var esc = Math.min(1, max / Math.max(img.width, img.height));
+        if (esc === 1 && file.size < 900 * 1024) return ok(file);
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * esc); cv.height = Math.round(img.height * esc);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        var tipo = file.type === "image/png" && ehLogo ? "image/png" : "image/jpeg";
+        cv.toBlob(function (b) { ok(b && b.size < file.size ? new File([b], "foto." + (tipo === "image/png" ? "png" : "jpg"), { type: tipo }) : file); }, tipo, 0.84);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(file); };
+      img.src = url;
+    });
+  }
+
   /* ---------- campos ---------- */
   function campo(def, base) {
     var cam = base.concat(def.caminho || []);
@@ -276,20 +305,23 @@
         var pv = h("div", { class: "previa" });
         function mostrar(p) { pv.style.backgroundImage = p ? "url('" + srcFoto(p).replace(/'/g, "%27") + "')" : ""; pv.textContent = p ? "" : "Sem foto (aparece imagem provisória)"; }
         var cam_ = h("input", { type: "text", placeholder: "Sem foto" }); cam_.value = v || ""; mostrar(v);
-        cam_.addEventListener("input", function () { por(dados, cam, cam_.value.trim()); mostrar(cam_.value.trim()); mudou(); });
+        cam_.addEventListener("input", function () { por(dados, cam, cam_.value.trim()); mostrar(cam_.value.trim()); if (typeof bt !== "undefined" && bt) bt.textContent = cam_.value.trim() ? "📷 Trocar foto" : "📷 Enviar foto"; mudou(); });
         var lado = h("div", null, cam_);
         if (info.fotos) {
           var arq = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
-          var bt = h("button", { type: "button", class: "b b-escuro b-mini", style: "margin-top:8px", on: { click: function () { arq.click(); } } }, "📷 Enviar foto");
+          var bt = h("button", { type: "button", class: "b b-escuro b-mini", style: "margin-top:8px", on: { click: function () { arq.click(); } } }, v ? "📷 Trocar foto" : "📷 Enviar foto");
           arq.addEventListener("change", function () {
             if (!arq.files[0]) return;
-            var fd = new FormData(); fd.append("foto", arq.files[0]);
-            bt.disabled = true; bt.textContent = "Enviando…";
-            fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin", headers: { "x-casa-prado": "1" } })
+            bt.disabled = true; bt.textContent = "Preparando…";
+            prepararFoto(arq.files[0], def.logo).then(function (f) {
+              var fd = new FormData(); fd.append("foto", f);
+              bt.textContent = "Enviando…";
+              return fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin", headers: { "x-casa-prado": "1" } });
+            })
               .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || "Erro no envio"); return j; }); })
               .then(function (j) { cam_.value = j.caminho; cam_.dispatchEvent(new Event("input")); aviso("Foto enviada. Publique para aparecer no site."); })
               .catch(function (e) { aviso(e.message, true); })
-              .then(function () { bt.disabled = false; bt.textContent = "📷 Enviar foto"; arq.value = ""; });
+              .then(function () { bt.disabled = false; bt.textContent = cam_.value ? "📷 Trocar foto" : "📷 Enviar foto"; arq.value = ""; });
           });
           lado.append(bt, arq);
           if (v) lado.append(h("button", { type: "button", class: "b b-perigo b-mini", style: "margin:8px 0 0 6px", on: { click: function () { cam_.value = ""; cam_.dispatchEvent(new Event("input")); } } }, "Remover"));
