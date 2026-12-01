@@ -14,8 +14,10 @@
     "run_worker_first": ["/", "/index.html", "/content.js", "/admin", "/admin/*", "/api/*", "/media/*"]
   },
   // Onde o painel guarda o conteúdo publicado e o histórico de versões.
+  // Sem "id": o Cloudflare cria o espaço sozinho na primeira publicação em cada conta
+  // e mantém a ligação nas publicações seguintes.
   "kv_namespaces": [
-    { "binding": "CONTENT", "id": "92334c1340bd48bcb37b7e5a3dfa0995" }
+    { "binding": "CONTENT" }
   ],
   // Tradução automática PT → EN/ES no painel (Workers AI, plano gratuito com limite diário).
   "ai": { "binding": "AI" },
@@ -24,11 +26,10 @@
   // "r2_buckets": [
   //   { "binding": "MEDIA", "bucket_name": "casa-prado-fotos" }
   // ],
-  // Login do painel (Cloudflare Access). Os dois valores vêm do painel Zero Trust.
-  // Não são segredos: o "AUD" identifica o aplicativo de login.
-  "vars": {
-    "ACCESS_TEAM_DOMAIN": "autumn-star-5ae2.cloudflareaccess.com",
-    "ACCESS_AUD": "09bc66b0318cf6f45429a91ae4a5e23cc4e411d82663bc009d4888b1707af0cb"
-  },
+  // Login do painel (Cloudflare Access): as variáveis ACCESS_TEAM_DOMAIN e ACCESS_AUD
+  // ficam no painel do Cloudflare (Worker → Configurações → Variáveis e segredos),
+  // e não aqui. "keep_vars" impede que cada publicação apague essas variáveis.
+  // Sem elas, o painel /admin fica fechado para todos.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

@@ -14,11 +14,12 @@ Publicado no **Cloudflare Workers**.
 | `public/v1/` | Versão 1 do visual, guardada (não aparece no Google). `public/v2/` redireciona para `/`. |
 | `public/creditos.html` | Créditos das fotos do Wikimedia Commons (`assets/img/fotos/creditos.json`). |
 | `worker/index.js` | Servidor: entrega o conteúdo publicado, aplica título/descrição, protege o painel, guarda histórico. |
-| `wrangler.jsonc` | Configuração do Cloudflare (nome, KV, IA, fotos, variáveis do login). |
+| `wrangler.jsonc` | Configuração do Cloudflare (nome, KV, IA, fotos). Não contém dados específicos de conta. |
 
 ## Como o painel funciona
 
-- **Login:** Cloudflare Access (e-mail + código). O Worker também confere a assinatura do login (`ACCESS_TEAM_DOMAIN` e `ACCESS_AUD` em `wrangler.jsonc`). Sem essas duas variáveis, o painel fica **fechado** para todos.
+- **Login:** Cloudflare Access (e-mail + código). O Worker também confere a assinatura do login com as variáveis `ACCESS_TEAM_DOMAIN` e `ACCESS_AUD`, configuradas no painel do Cloudflare (Worker → Configurações → Variáveis e segredos; `keep_vars` as preserva a cada publicação). Sem essas duas variáveis, o painel fica **fechado** para todos.
+- **Sem dados de conta no código:** o KV `CONTENT` não tem `id` em `wrangler.jsonc`; o Cloudflare cria e liga o espaço sozinho na primeira publicação de cada conta. Isso permite levar o projeto para outra conta sem editar arquivos.
 - **Publicar:** salva o conteúdo no KV (`CONTENT`); o site passa a usar esse conteúdo em segundos. O conteúdo de `public/content.js` vira apenas o valor inicial.
 - **Pré-visualizar:** salva um rascunho e abre `/admin/preview`, sem mudar o site público.
 - **Histórico:** as últimas 15 versões publicadas ficam guardadas; qualquer uma pode ser restaurada.
