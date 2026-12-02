@@ -87,3 +87,4 @@ dialog h2 { font-family: Georgia, serif; margin: 0 0 10px; }
 .item > summary { min-width: 0; }
 input, select, textarea { max-width: 100%; min-width: 0; }
 .lista > *, .linha2 > *, .idioma > *, .foto-campo > *, .icone-campo > * { min-width: 0; }
+.item > summary .mini { width: 34px; height: 26px; border-radius: 6px; background: #e9e1d1 center/cover no-repeat; flex: none; }

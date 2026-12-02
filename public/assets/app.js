@@ -166,18 +166,37 @@
     if (!g.length) return "";
     return '<div class="galeria galeria--n' + Math.min(g.length, 5) + '">' + g.map(function (x, i) {
       var leg = t(x.legenda);
-      return '<button type="button" class="galeria__item revela' + (i === 0 && g.length > 2 ? " galeria__item--grande" : "") + '" data-foto="' + esc(src(x.foto)) + '" data-legenda="' + esc(leg) + '">' +
+      return '<button type="button" class="galeria__item revela' + (i === 0 && g.length > 2 ? " galeria__item--grande" : "") + '" data-foto="' + esc(src(x.foto)) + '" data-grupo="galeria" data-legenda="' + esc(leg) + '">' +
         '<img src="' + esc(src(x.foto)) + '" alt="' + esc(leg) + '" loading="lazy">' + (leg ? "<span>" + esc(leg) + "</span>" : "") + "</button>";
     }).join("") + "</div>";
   }
   function logo() { return S.config && S.config.logo ? src(S.config.logo) : BASE + "assets/img/logo.jpg"; }
+
+  function listaFotos(q) {
+    var l = (Array.isArray(q.fotos) ? q.fotos : []).filter(function (x) { return x && x.foto && x.mostrar !== false; }).map(function (x) { return x.foto; });
+    if (!l.length && q.foto) l = [q.foto];
+    return l;
+  }
+  function fotosQuarto(q, i, nome) {
+    var l = listaFotos(q), g = "quarto" + i;
+    if (!l.length) return foto("");
+    var slide = function (f, j) {
+      var rot = nome + (l.length > 1 ? " – foto " + (j + 1) + "/" + l.length : "");
+      return '<button type="button" class="qcar__slide" data-foto="' + esc(src(f)) + '" data-grupo="' + g + '" data-legenda="' + esc(nome) + '" aria-label="' + esc(rot) + '"><img src="' + esc(src(f)) + '" alt="' + esc(rot) + '" loading="lazy"></button>';
+    };
+    if (l.length === 1) return '<div class="qcar">' + slide(l[0], 0) + "</div>";
+    return '<div class="qcar qcar--varias"><div class="qcar__trilho">' + l.map(slide).join("") + "</div>" +
+      '<button type="button" class="qcar__seta qcar__seta--ant" data-car="-1" aria-label="Foto anterior">' + ic("arrow-left") + "</button>" +
+      '<button type="button" class="qcar__seta qcar__seta--prox" data-car="1" aria-label="Próxima foto">' + ic("arrow-right") + "</button>" +
+      '<div class="qcar__pontos" aria-hidden="true">' + l.map(function (_, j) { return "<i" + (j === 0 ? ' class="on"' : "") + "></i>"; }).join("") + "</div></div>";
+  }
 
   function quartos() {
     var cards = vis(S.quartos).map(function (q, i) {
       var sit = q.situacao || "disponivel", nome = t(q.nome);
       var rot = t(UI.quartos.sit[sit]) + (sit === "a_partir" && q.data ? " " + data(q.data) : "");
       var msg = fmt(t(sit === "reservado" ? UI.msgEspera : UI.msgQuarto), { q: nome });
-      return '<article class="quarto revela"><div class="quarto__foto">' + foto(q.foto) +
+      return '<article class="quarto revela"><div class="quarto__foto">' + fotosQuarto(q, i, nome) +
         '<span class="etiqueta etiqueta--' + esc(sit) + '">' + esc(rot) + '</span><span class="quarto__num" aria-hidden="true">0' + (i + 1) + "</span></div>" +
         '<div class="quarto__corpo"><span class="quarto__dest">' + esc(t(q.destaque)) + "</span><h3>" + esc(nome) + "</h3><p>" + esc(t(q.descricao)) + "</p>" +
         '<div class="quarto__preco"><b>' + reais(q.preco) + "</b><span>" + esc(t(UI.mes)) + "</span></div>" +
@@ -348,23 +367,59 @@
     var v = e.target.closest(".virar");
     if (v) { v.classList.toggle("virado"); v.setAttribute("aria-pressed", v.classList.contains("virado")); return; }
     if (e.target.closest(".aviso__x")) { document.getElementById("aviso").hidden = true; try { sessionStorage.setItem("cp_aviso", "1"); } catch (er) {} ajustarTopo(); return; }
+    var ca = e.target.closest("[data-car]");
+    if (ca) { var tr = ca.parentNode.querySelector(".qcar__trilho"); tr.scrollBy({ left: +ca.getAttribute("data-car") * tr.clientWidth, behavior: "smooth" }); return; }
+    var amp = e.target.closest(".ampliada");
+    if (amp) {
+      var nv = e.target.closest("[data-amp]");
+      if (nv) { navegar(+nv.getAttribute("data-amp")); return; }
+      if (e.target.tagName !== "IMG") fecharAmpliada();
+      return;
+    }
     var gf = e.target.closest("[data-foto]");
-    if (gf) { ampliar(gf.getAttribute("data-foto"), gf.getAttribute("data-legenda")); return; }
-    if (e.target.closest(".ampliada")) { fecharAmpliada(); return; }
+    if (gf) { ampliar(gf); return; }
     var r = e.target.closest("[data-rolar]");
     if (r) { var tr = document.getElementById("trilho"); tr.scrollBy({ left: +r.getAttribute("data-rolar") * Math.min(tr.clientWidth * 0.85, 360), behavior: "smooth" }); return; }
     if (e.target.closest("#menuBtn")) { var ab = document.body.classList.toggle("menu-aberto"); document.getElementById("menuBtn").setAttribute("aria-expanded", ab); return; }
     if (e.target.closest("#menu a")) { document.body.classList.remove("menu-aberto"); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); }
   });
 
-  function ampliar(f, leg) {
-    fecharAmpliada();
+  var lb = null; // { itens: [{f, leg}], i }
+  function ampliar(el) {
+    var g = el.getAttribute("data-grupo");
+    var els = g ? Array.prototype.slice.call(document.querySelectorAll('[data-grupo="' + g + '"]')) : [el];
+    lb = { itens: els.map(function (x) { return { f: x.getAttribute("data-foto"), leg: x.getAttribute("data-legenda") || "" }; }), i: Math.max(0, els.indexOf(el)) };
     var d = document.createElement("div");
-    d.className = "ampliada"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", leg || "Foto");
-    d.innerHTML = '<img src="' + esc(f) + '" alt="' + esc(leg || "") + '">' + (leg ? "<p>" + esc(leg) + "</p>" : "") + '<button type="button" aria-label="Fechar">' + ic("x") + "</button>";
+    d.className = "ampliada"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+    var varias = lb.itens.length > 1;
+    d.innerHTML = '<img alt=""><p></p>' +
+      (varias ? '<button type="button" class="amp__seta amp__seta--ant" data-amp="-1" aria-label="Anterior">' + ic("arrow-left") + '</button><button type="button" class="amp__seta amp__seta--prox" data-amp="1" aria-label="Próxima">' + ic("arrow-right") + "</button>" : "") +
+      '<button type="button" class="amp__fechar" aria-label="Fechar">' + ic("x") + "</button>";
     document.body.appendChild(d); document.body.style.overflow = "hidden";
+    var x0 = null;
+    d.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    d.addEventListener("touchend", function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) navegar(dx < 0 ? 1 : -1); x0 = null; });
+    mostrarAmpliada();
   }
-  function fecharAmpliada() { var d = document.querySelector(".ampliada"); if (d) { d.remove(); document.body.style.overflow = ""; } }
+  function mostrarAmpliada() {
+    var d = document.querySelector(".ampliada"); if (!d || !lb) return;
+    var it = lb.itens[lb.i], n = lb.itens.length;
+    var img = d.querySelector("img"); img.src = it.f; img.alt = it.leg;
+    d.querySelector("p").textContent = (n > 1 ? (lb.i + 1) + " / " + n + (it.leg ? "  ·  " : "") : "") + it.leg;
+    if (n > 1) { var a = new Image(); a.src = lb.itens[(lb.i + 1) % n].f; }
+  }
+  function navegar(d) { if (!lb || lb.itens.length < 2) return; lb.i = (lb.i + d + lb.itens.length) % lb.itens.length; mostrarAmpliada(); }
+  function fecharAmpliada() { var d = document.querySelector(".ampliada"); if (d) { d.remove(); document.body.style.overflow = ""; } lb = null; }
+  document.addEventListener("keydown", function (e) {
+    if (!lb) return;
+    if (e.key === "ArrowRight") navegar(1); else if (e.key === "ArrowLeft") navegar(-1);
+  });
+  // bolinhas do carrossel acompanham a rolagem
+  document.addEventListener("scroll", function (e) {
+    var tr = e.target; if (!tr.classList || !tr.classList.contains("qcar__trilho")) return;
+    var k = Math.round(tr.scrollLeft / tr.clientWidth);
+    tr.parentNode.querySelectorAll(".qcar__pontos i").forEach(function (p, j) { p.classList.toggle("on", j === k); });
+  }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharAmpliada(); });
 
   document.addEventListener("submit", function (e) {

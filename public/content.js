@@ -172,7 +172,6 @@ window.SITE = {
   "quartos": [
     {
       "mostrar": true,
-      "foto": "",
       "preco": 1600,
       "situacao": "a_partir",
       "data": "2027-02-06",
@@ -190,11 +189,11 @@ window.SITE = {
         "pt": "Com frigobar dentro do quarto, além de todas as comodidades padrão.",
         "en": "With a minifridge inside the room, plus all standard amenities.",
         "es": "Con frigobar dentro de la habitación, además de todas las comodidades estándar."
-      }
+      },
+      "fotos": []
     },
     {
       "mostrar": true,
-      "foto": "",
       "preco": 1400,
       "situacao": "a_partir",
       "data": "2027-02-06",
@@ -212,11 +211,11 @@ window.SITE = {
         "pt": "Compacto e aconchegante, com mesa e cadeira de estudos no quarto.",
         "en": "Compact and cozy, with a study desk and chair in the room.",
         "es": "Compacta y acogedora, con escritorio y silla de estudio en la habitación."
-      }
+      },
+      "fotos": []
     },
     {
       "mostrar": true,
-      "foto": "",
       "preco": 1500,
       "situacao": "a_partir",
       "data": "2027-02-06",
@@ -234,11 +233,11 @@ window.SITE = {
         "pt": "Quarto completo, com acesso livre aos 2 escritórios da casa.",
         "en": "Fully furnished room with free access to the 2 house offices.",
         "es": "Habitación completa, con acceso libre a las 2 oficinas de la casa."
-      }
+      },
+      "fotos": []
     },
     {
       "mostrar": true,
-      "foto": "",
       "preco": 1500,
       "situacao": "a_partir",
       "data": "2027-02-06",
@@ -256,7 +255,8 @@ window.SITE = {
         "pt": "Quarto completo, com acesso livre aos 2 escritórios da casa.",
         "en": "Fully furnished room with free access to the 2 house offices.",
         "es": "Habitación completa, con acceso libre a las 2 oficinas de la casa."
-      }
+      },
+      "fotos": []
     }
   ],
   "comodidades": [

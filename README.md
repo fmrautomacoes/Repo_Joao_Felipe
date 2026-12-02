@@ -27,7 +27,9 @@ Publicado no **Cloudflare Workers**.
 - **Proteções:** validação antes de publicar (WhatsApp, preços, listas) e bloqueio de envios vindos de outros sites.
 - **Tradução PT → EN/ES:** Workers AI (binding `AI`).
 - **Fotos:** enviar e trocar foto em todos os campos de foto (capa, anfitriões, quartos, galeria da casa, passeios, logo, imagem de prévia). O painel reduz fotos grandes antes do envio (até 2000 px; logo até 800 px). As fotos ficam no KV `CONTENT` (chaves `media:fotos/...`) e são servidas em `/media/fotos/...`; se o R2 (binding `MEDIA`) for configurado, ele passa a ser usado.
-- **Galeria da casa** (seção A casa): fotos com legenda em 3 idiomas; no site, toque para ampliar.
+- **Galeria da casa** (seção A casa): fotos com legenda em 3 idiomas.
+- **Várias fotos por quarto** (`quartos[].fotos`, lista de `{mostrar, foto}`; o formato antigo `foto` é convertido sozinho pelo painel). No site, carrossel com setas, bolinhas e deslizar.
+- **Foto ampliada** (galeria e quartos): setas, teclas ← →, deslizar no celular e contador.
 
 Para incluir um campo novo no painel: acrescente-o ao conteúdo, ao `ESQUEMA` de `public/admin/admin.js` e à montagem em `public/assets/app.js`.
 

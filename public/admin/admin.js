@@ -78,7 +78,7 @@
       titulosSecao("casa")
     ] },
     { id: "quartos", nome: "🛏️ Quartos e preços", intro: "O preço “a partir de” da capa é calculado sozinho pelo quarto disponível mais barato.", campos: [
-      { caminho: ["quartos"], tipo: "lista", rotulo: "Quartos", novo: { mostrar: true, foto: "", preco: 0, situacao: "disponivel", data: "", nome: { pt: "Novo quarto", en: "New room", es: "Nueva habitación" }, destaque: { pt: "", en: "", es: "" }, descricao: { pt: "", en: "", es: "" } },
+      { caminho: ["quartos"], tipo: "lista", rotulo: "Quartos", novo: { mostrar: true, fotos: [], preco: 0, situacao: "disponivel", data: "", nome: { pt: "Novo quarto", en: "New room", es: "Nueva habitación" }, destaque: { pt: "", en: "", es: "" }, descricao: { pt: "", en: "", es: "" } },
         nomeItem: function (v) { return (v.nome && v.nome.pt) + " · R$ " + Number(v.preco || 0).toLocaleString("pt-BR"); }, item: [
           { caminho: ["mostrar"], tipo: "chave", rotulo: "Mostrar no site" },
           { tipo: "linha", campos: [{ caminho: ["preco"], tipo: "numero", rotulo: "Preço por mês (R$)" }, { caminho: ["situacao"], tipo: "opcoes", rotulo: "Situação", opcoes: SITUACOES }] },
@@ -86,7 +86,10 @@
           { caminho: ["nome"], tipo: "i18n", rotulo: "Nome" },
           { caminho: ["destaque"], tipo: "i18n", rotulo: "Destaque (ex.: Frigobar privativo)" },
           { caminho: ["descricao"], tipo: "i18nArea", rotulo: "Descrição" },
-          { caminho: ["foto"], tipo: "foto", rotulo: "Foto do quarto" }] },
+          { caminho: ["fotos"], tipo: "lista", rotulo: "Fotos do quarto (a primeira é a principal)", novo: { mostrar: true, foto: "" },
+            nomeItem: function (v) { return v.foto ? "Foto" : "(sem foto – envie abaixo)"; }, item: [
+              { caminho: ["mostrar"], tipo: "chave", rotulo: "Mostrar no site" },
+              { caminho: ["foto"], tipo: "foto", rotulo: "Foto" }] }] },
       { caminho: ["comodidades"], tipo: "lista", rotulo: "O que todos os quartos têm", novo: { icone: "check", texto: { pt: "", en: "", es: "" } },
         nomeItem: function (v) { return v.texto && v.texto.pt; }, item: [{ caminho: ["icone"], tipo: "icone", rotulo: "Ícone" }, { caminho: ["texto"], tipo: "i18n", rotulo: "Texto" }] },
       { tipo: "grupo", titulo: "Condições", campos: [
@@ -319,12 +322,12 @@
               return fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin", headers: { "x-casa-prado": "1" } });
             })
               .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || "Erro no envio"); return j; }); })
-              .then(function (j) { cam_.value = j.caminho; cam_.dispatchEvent(new Event("input")); aviso("Foto enviada. Publique para aparecer no site."); })
+              .then(function (j) { cam_.value = j.caminho; cam_.dispatchEvent(new Event("input")); aviso("Foto enviada. Publique para aparecer no site."); setTimeout(render, 0); })
               .catch(function (e) { aviso(e.message, true); })
               .then(function () { bt.disabled = false; bt.textContent = cam_.value ? "📷 Trocar foto" : "📷 Enviar foto"; arq.value = ""; });
           });
           lado.append(bt, arq);
-          if (v) lado.append(h("button", { type: "button", class: "b b-perigo b-mini", style: "margin:8px 0 0 6px", on: { click: function () { cam_.value = ""; cam_.dispatchEvent(new Event("input")); } } }, "Remover"));
+          if (v) lado.append(h("button", { type: "button", class: "b b-perigo b-mini", style: "margin:8px 0 0 6px", on: { click: function () { cam_.value = ""; cam_.dispatchEvent(new Event("input")); render(); } } }, "Remover"));
         } else {
           lado.append(h("small", { class: "dica" }, "Envio de fotos pelo painel: em breve. Por enquanto, as fotos são colocadas no site pelo suporte."));
         }
@@ -351,7 +354,7 @@
         if (!c || typeof c !== "object" || !c.config || !Array.isArray(c.quartos) || !c.capa) { aviso("Este arquivo não parece ser uma cópia do site da Casa Prado.", true); return; }
         var quando = obj.exportadoEm ? " (cópia de " + new Date(obj.exportadoEm).toLocaleString("pt-BR") + ")" : "";
         if (!confirm("Carregar o conteúdo deste arquivo" + quando + " no painel?\n\nNada muda no site até você clicar em Publicar. Se desistir, é só recarregar a página.")) return;
-        dados = c; mudou(); render();
+        dados = normalizar(c); mudou(); render();
         aviso("Cópia carregada. Confira e clique em Publicar para colocar no ar.");
       };
       r.readAsText(f);
@@ -375,6 +378,8 @@
     var arr = pegar(dados, cam);
     if (!Array.isArray(arr)) { arr = []; por(dados, cam, arr); }
     var chaveLista = cam.join(".");
+    // fecha só os itens desta lista (mantém abertos os itens "pais", ex.: o quarto)
+    function limpar() { Object.keys(abertos).forEach(function (k) { if (k.indexOf(chaveLista + ".") === 0) delete abertos[k]; }); }
     var grupo = h("section", { class: "grupo" }, h("h2", null, def.rotulo));
     var box = h("div", { class: "lista" });
     arr.forEach(function (it, i) {
@@ -383,7 +388,8 @@
       var det = h("details", { class: "item" });
       if (abertos[chaveLista + "." + i]) det.open = true;
       det.addEventListener("toggle", function () { abertos[chaveLista + "." + i] = det.open; });
-      det.appendChild(h("summary", null, h("span", { class: "nome" }, (i + 1) + ". " + nome), oculto ? h("span", { class: "oculto" }, "oculto") : null));
+      var mini = it && typeof it === "object" && it.foto ? h("span", { class: "mini", style: "background-image:url('" + srcFoto(it.foto).replace(/'/g, "%27") + "')" }) : null;
+      det.appendChild(h("summary", null, mini, h("span", { class: "nome" }, (i + 1) + ". " + nome), oculto ? h("span", { class: "oculto" }, "oculto") : null));
       var corpo = h("div", { class: "item__corpo" });
       if (def.simples) {
         var inp = h("input", { type: "text" }); inp.value = it || "";
@@ -392,21 +398,21 @@
       } else {
         def.item.forEach(function (c) { corpo.appendChild(campo(c, cam.concat([i]))); });
       }
-      function mover(d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; abertos = {}; abertos[chaveLista + "." + j] = true; mudou(); render(); }
+      function mover(d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; limpar(); abertos[chaveLista + "." + j] = true; mudou(); render(); }
       corpo.appendChild(h("div", { class: "item__ferr" },
         h("button", { type: "button", class: "b b-linha b-mini", disabled: i === 0, on: { click: function () { mover(-1); } } }, "↑ Subir"),
         h("button", { type: "button", class: "b b-linha b-mini", disabled: i === arr.length - 1, on: { click: function () { mover(1); } } }, "↓ Descer"),
-        h("button", { type: "button", class: "b b-linha b-mini", on: { click: function () { arr.splice(i + 1, 0, JSON.parse(JSON.stringify(arr[i]))); abertos = {}; abertos[chaveLista + "." + (i + 1)] = true; mudou(); render(); } } }, "Duplicar"),
+        h("button", { type: "button", class: "b b-linha b-mini", on: { click: function () { arr.splice(i + 1, 0, JSON.parse(JSON.stringify(arr[i]))); limpar(); abertos[chaveLista + "." + (i + 1)] = true; mudou(); render(); } } }, "Duplicar"),
         h("button", { type: "button", class: "b b-perigo b-mini", on: { click: function () {
           if (!confirm("Excluir “" + nome + "”? Se mudar de ideia, use o botão Histórico depois de publicar, ou recarregue a página antes de publicar.")) return;
-          arr.splice(i, 1); abertos = {}; mudou(); render();
+          arr.splice(i, 1); limpar(); mudou(); render();
         } } }, "Excluir")));
       det.appendChild(corpo);
       box.appendChild(det);
     });
     grupo.appendChild(box);
     grupo.appendChild(h("button", { type: "button", class: "b b-escuro mais", on: { click: function () {
-      arr.push(JSON.parse(JSON.stringify(def.novo))); abertos = {}; abertos[chaveLista + "." + (arr.length - 1)] = true; mudou(); render();
+      arr.push(JSON.parse(JSON.stringify(def.novo))); limpar(); abertos[chaveLista + "." + (arr.length - 1)] = true; mudou(); render();
     } } }, "+ Adicionar"));
     return grupo;
   }
@@ -466,9 +472,18 @@
   });
   window.addEventListener("beforeunload", function (e) { if (dados && JSON.stringify(dados) !== original) { e.preventDefault(); e.returnValue = ""; } });
 
+  /* Converte o formato antigo (uma foto por quarto) para a lista de fotos. */
+  function normalizar(c) {
+    (c.quartos || []).forEach(function (q) {
+      if (!Array.isArray(q.fotos)) q.fotos = q.foto ? [{ mostrar: true, foto: q.foto }] : [];
+      delete q.foto;
+    });
+    return c;
+  }
+
   function carregar() {
     Promise.all([api("me"), api("content")]).then(function (r) {
-      info = r[0]; dados = r[1].content; info.publicadoEm = r[1].publicadoEm;
+      info = r[0]; dados = normalizar(r[1].content); info.publicadoEm = r[1].publicadoEm;
       original = JSON.stringify(dados); render(); mudou();
     }).catch(function (e) {
       document.getElementById("conteudo").innerHTML = "<h1>Não foi possível abrir o painel</h1><p>" + e.message + "</p>";
